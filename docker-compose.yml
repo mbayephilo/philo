@@ -1,0 +1,99 @@
+version: "3.9"
+
+# ============================================================
+# COGEFOR Numérique — Docker Compose (Développement)
+# ============================================================
+
+services:
+
+  # ── MySQL 8.0 ───────────────────────────────────────────────
+  mysql:
+    image: mysql:8.0
+    container_name: cogefor_mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-root_secret}
+      MYSQL_DATABASE:      ${DB_NAME:-cogefor}
+      MYSQL_USER:          ${DB_USER:-cogefor_user}
+      MYSQL_PASSWORD:      ${DB_PASSWORD:-cogefor_pass}
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./database/init.sql:/docker-entrypoint-initdb.d/01_init.sql:ro
+    ports:
+      - "3306:3306"
+    networks:
+      - cogefor_net
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-p${MYSQL_ROOT_PASSWORD:-root_secret}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  # ── Backend Node.js ──────────────────────────────────────────
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: cogefor_backend
+    restart: unless-stopped
+    environment:
+      NODE_ENV:     development
+      PORT:         3001
+      DB_HOST:      mysql
+      DB_PORT:      3306
+      DB_NAME:      ${DB_NAME:-cogefor}
+      DB_USER:      ${DB_USER:-cogefor_user}
+      DB_PASSWORD:  ${DB_PASSWORD:-cogefor_pass}
+      JWT_SECRET:   ${JWT_SECRET:-change_this_secret}
+      JWT_EXPIRES:  8h
+      CORS_ORIGIN:  "*"
+    ports:
+      - "3001:3001"
+    depends_on:
+      mysql:
+        condition: service_healthy
+    networks:
+      - cogefor_net
+    volumes:
+      - ./backend/src:/app/src:ro
+
+  # ── Frontend React ───────────────────────────────────────────
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: cogefor_frontend
+    restart: unless-stopped
+    ports:
+      - "3000:80"
+    depends_on:
+      - backend
+    networks:
+      - cogefor_net
+
+  # ── Nginx Reverse Proxy ──────────────────────────────────────
+  nginx:
+    image: nginx:1.27-alpine
+    container_name: cogefor_nginx
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - letsencrypt:/etc/letsencrypt:ro
+      - certbot_www:/var/www/certbot:ro
+    depends_on:
+      - backend
+      - frontend
+    networks:
+      - cogefor_net
+
+volumes:
+  mysql_data:
+  letsencrypt:
+  certbot_www:
+
+networks:
+  cogefor_net:
+    driver: bridge

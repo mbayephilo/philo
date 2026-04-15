@@ -1,3 +1,31 @@
+# ── COGEFOR Numérique ────────────────────────────────────────
+# Environnements
+.env
+.env.local
+.env.production
+
+# Dépendances Node
+node_modules/
+backend/node_modules/
+frontend/node_modules/
+
+# Build frontend
+frontend/dist/
+frontend/.vite/
+
+# Logs
+*.log
+logs/
+
+# Backups SQL
+backups/
+*.sql.gz
+
+# OS
+.DS_Store
+Thumbs.db
+
+# ── Autotools (original) ──────────────────────────────────────
 # http://www.gnu.org/software/automake
 
 Makefile.in
